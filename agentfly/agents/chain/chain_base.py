@@ -141,7 +141,6 @@ class ChainRollout:
         self.terminal_status = ["terminal", "finish"]
         self.global_step = 0
         self.finished_chains_count = 0
-        self.initialize_monitor()
         self.monitor_info = defaultdict(list)
 
     def reset(self) -> None:
@@ -345,7 +344,7 @@ class ChainRollout:
         await done_queue.put((chain_id, chain, current_node))
 
         self.finished_chains_count += 1
-        self.monitor_chain()
+        self.monitor_chain(trajectory=current_node.messages.messages)
 
     async def _generate_response(self, current_node, tools, depth, chain_id, enable_streaming):
         """Generate response with optional streaming support."""
@@ -499,7 +498,6 @@ class ChainRollout:
             
         await self.release_resources(chain_id)
 
-
     async def release_resources(self, id: str) -> None:
         for tool in self.tools:
             if isinstance(tool, Tool):
@@ -511,10 +509,6 @@ class ChainRollout:
         for tool in self.tools:
             if isinstance(tool, Tool):
                 await tool.set_env(id, env_args)
-
-    def initialize_monitor(self) -> None:
-        Monitor.add_sink("jsonl", JsonlSink(f"{AGENT_DATA_DIR}/demo_metrics.jsonl"))
-        Monitor.add_sink("wandb", WandbSink(project=self.project_name, run_name=self.run_name))
 
     def monitor_step(self) -> None:
         messages = self.get_messages()
@@ -603,9 +597,19 @@ class ChainRollout:
                 emit(evt)
 
 
-    def monitor_chain(self) -> None:
+    def monitor_chain(self, trajectory) -> None:
         self.monitor_info['Agent/chains'].append(self.finished_chains_count)
         for tool in self.tools:
             if tool.is_stateful and tool.pool_size > 0:
                 self.monitor_info[f"Agent/Tool/{tool.name}/used_env_size"].append(tool.used_env_size)
         
+         # We only log the trajectory to local jsonl file, for wandb much bandwidth is needed
+        evt = MetricEvent(
+            sinks=["jsonl"],
+            kind="text",
+            name="Agent/rollout/trajectory",
+            value=json.dumps(serialize_for_json(trajectory), indent=2),
+            x=self.global_step,
+            x_name="Agent/rollout/step"
+        )
+        emit(evt)
