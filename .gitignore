@@ -167,6 +167,6 @@ agentfly/data/
 training_scripts/
 verl/training_scripts/
 
-# training scripts
-training_scripts/
-verl/training_scripts/
+# experiment outputs
+experiments/
+rollout_trajectories/

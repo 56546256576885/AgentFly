@@ -1,0 +1,34 @@
+tools:
+  - class_name: agentfly.awm.mcp_tool.AWMMCPTool
+    config:
+      type: native
+      timeout: 30
+    tool_schema:
+      type: function
+      function:
+        name: list_tools
+        description: "List all available MCP tools for the current environment to help you finish the user task."
+        parameters:
+          type: object
+          properties: {}
+          required: []
+
+  - class_name: agentfly.awm.mcp_tool.AWMMCPTool
+    config:
+      type: native
+      timeout: 30
+    tool_schema:
+      type: function
+      function:
+        name: call_tool
+        description: "Call a MCP environment-specific tool"
+        parameters:
+          type: object
+          properties:
+            tool_name:
+              type: string
+              description: "the tool name in the list_tools output"
+            arguments:
+              type: string
+              description: "the arguments for calling <tool_name>. You must pass a valid JSON string without any markdown fences or additional commentary. This JSON str will be parsed by the tool and executed. You can pass an empty JSON str if no arguments are required by <tool_name>."
+          required: ["tool_name", "arguments"]

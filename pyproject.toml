@@ -8,8 +8,11 @@ markers = [
 ]
 
 [tool.setuptools]
-packages = ["agentfly"]
 package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["agentfly*"]
 
 [tool.isort]
 profile = "black"
@@ -93,3 +96,24 @@ docs = [
     "mkdocs-git-revision-date-localized-plugin",
     "mkdocs-git-authors-plugin",
 ]
+
+[tool.pixi.workspace]
+channels = ["https://prefix.dev/conda-forge"]
+platforms = ["linux-64"]
+
+[tool.pixi.dependencies]
+python = "3.12.*"
+pip = "*"
+git = "*"
+setuptools = "<80"
+cuda-toolkit = "12.9.*"
+cuda-nvcc = "12.9.*"
+
+[tool.pixi.environments]
+agentfly = {features = []}
+agentfly-locked = {features = []}
+
+[tool.pixi.tasks]
+bootstrap = "python -m pip install -e '.[verl,dev]'"
+prepare-awm = "python /home/jovyan/AgentFly/examples/awm_agent/prepare_awm_dataset.py"
+train-awm = "bash /home/jovyan/AgentFly/examples/awm_agent/run_awm_grpo.sh"
