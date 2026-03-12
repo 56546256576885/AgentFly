@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.pytest.ini_options]
 markers = [
-    "gpu: marks tests as requiring GPU resources"
+    "gpu: marks tests as requiring GPU resources",
+    "slow: marks tests as slow (e.g. full dataset regression)"
 ]
 
 [tool.setuptools]
@@ -108,6 +109,7 @@ git = "*"
 setuptools = "<80"
 cuda-toolkit = "12.9.*"
 cuda-nvcc = "12.9.*"
+tmux = ">=3.6,<4"
 
 [tool.pixi.environments]
 agentfly = {features = []}

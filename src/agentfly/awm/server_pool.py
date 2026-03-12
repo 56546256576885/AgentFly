@@ -15,6 +15,7 @@ Key design decisions (v2):
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 import enum
 import hashlib
@@ -22,6 +23,7 @@ import json
 import logging
 import os
 import random
+import re
 import shutil
 import signal
 import subprocess
@@ -165,6 +167,252 @@ _EPHEMERAL_STARTUP_CODE = '''
 '''
 
 
+# ---------------------------------------------------------------------------
+# Route reordering — fix parameterized routes shadowing literal routes
+# ---------------------------------------------------------------------------
+
+
+def _reorder_fastapi_routes(code: str) -> str:
+    """Reorder FastAPI route definitions so literal routes precede parameterized ones.
+
+    FastAPI matches routes in registration order.  If ``@app.get("/items/{id}")``
+    is registered before ``@app.get("/items/bulk")``, a request to ``/items/bulk``
+    will be captured by the ``{id}`` parameter route and fail with a 422.
+
+    This function uses the ``ast`` module to identify top-level decorated function
+    blocks that are FastAPI route handlers, then reorders them so that parameterized
+    routes don't shadow literal routes with the same HTTP method.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return code  # don't touch unparseable code
+
+    source_lines = code.split("\n")
+
+    # 1. Identify route blocks: (start_line, end_line, http_method, path)
+    route_infos: list[tuple[int, int, str, str]] = []  # (block_start_0idx, block_end_0idx, method, path)
+
+    for node in ast.iter_child_nodes(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if not node.decorator_list:
+            continue
+
+        route_dec = None
+        for dec in node.decorator_list:
+            if (
+                isinstance(dec, ast.Call)
+                and isinstance(dec.func, ast.Attribute)
+                and isinstance(dec.func.value, ast.Name)
+                and dec.func.value.id == "app"
+                and dec.func.attr in ("get", "post", "put", "patch", "delete", "head", "options")
+                and dec.args
+                and isinstance(dec.args[0], ast.Constant)
+                and isinstance(dec.args[0].value, str)
+            ):
+                route_dec = dec
+                break
+
+        if route_dec is None:
+            continue
+
+        method = route_dec.func.attr
+        path = route_dec.args[0].value
+        block_start = node.decorator_list[0].lineno - 1
+        block_end = node.end_lineno - 1
+
+        route_infos.append((block_start, block_end, method, path))
+
+    if not route_infos:
+        return code
+
+    # 2. Detect shadowing conflicts using pairwise comparison.
+    #    Route A shadows route B if:
+    #    - Same HTTP method
+    #    - Same number of path segments
+    #    - For every segment position: A's segment is a {param} OR equals B's segment
+    #    - A has at least one {param} where B has a literal (otherwise they're identical)
+    #    If A is registered before B and A shadows B, B's literal path can never be reached.
+
+    def _segments(p: str) -> list[str]:
+        return [s for s in p.strip("/").split("/") if s]
+
+    def _shadows(a_path: str, b_path: str) -> bool:
+        """Return True if route A would shadow route B (A is less specific, captures B's requests)."""
+        a_segs = _segments(a_path)
+        b_segs = _segments(b_path)
+        if len(a_segs) != len(b_segs):
+            return False
+        has_param_diff = False
+        for a_s, b_s in zip(a_segs, b_segs):
+            a_is_param = "{" in a_s
+            b_is_param = "{" in b_s
+            if a_is_param and not b_is_param:
+                has_param_diff = True  # A has param where B has literal
+            elif not a_is_param and a_s != b_s:
+                return False  # A has a different literal — no shadow
+            # If both are params, or both are same literal, continue
+        return has_param_diff
+
+    # Build a set of (i, j) pairs where route i shadows route j and i < j (i registered first).
+    # These are the conflicts: j should come before i.
+    conflicts = set()
+    for i in range(len(route_infos)):
+        for j in range(i + 1, len(route_infos)):
+            if route_infos[i][2] != route_infos[j][2]:  # different HTTP method
+                continue
+            if _shadows(route_infos[i][3], route_infos[j][3]):
+                conflicts.add((i, j))
+
+    if not conflicts:
+        return code
+
+    # 3. Reorder: for each conflict (i, j), route j must be placed before route i.
+    #    Use a simple approach: collect all routes involved in conflicts and
+    #    sort them so more-specific routes (fewer params) come first within
+    #    each conflict group.
+
+    # Build conflict groups using union-find for connected components.
+    parent = list(range(len(route_infos)))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(x: int, y: int) -> None:
+        px, py = find(x), find(y)
+        if px != py:
+            parent[px] = py
+
+    for i, j in conflicts:
+        union(i, j)
+
+    # Group routes by their conflict component.
+    from collections import defaultdict
+    components: dict[int, list[int]] = defaultdict(list)
+    for idx in range(len(route_infos)):
+        root = find(idx)
+        if any(idx == ci or idx == cj for ci, cj in conflicts):
+            components[root].append(idx)
+
+    # Within each component, sort by specificity: fewer param segments first.
+    # For equal specificity, keep original order (stable sort).
+    def _param_count(path: str) -> int:
+        return sum(1 for s in _segments(path) if "{" in s)
+
+    new_order = list(range(len(route_infos)))
+    for root, indices in components.items():
+        # Sort the route contents by specificity, map back to original positions.
+        sorted_by_specificity = sorted(indices, key=lambda idx: _param_count(route_infos[idx][3]))
+        for pos, content_idx in zip(indices, sorted_by_specificity):
+            new_order[pos] = content_idx
+
+    # 4. Reconstruct code.
+    route_blocks_text = []
+    for start, end, _, _ in route_infos:
+        route_blocks_text.append(source_lines[start : end + 1])
+
+    new_lines: list[str] = []
+    route_positions = {ri[0]: idx for idx, ri in enumerate(route_infos)}
+    i = 0
+    while i < len(source_lines):
+        if i in route_positions:
+            orig_idx = route_positions[i]
+            content_idx = new_order[orig_idx]
+            new_lines.extend(route_blocks_text[content_idx])
+            i = route_infos[orig_idx][1] + 1
+        else:
+            new_lines.append(source_lines[i])
+            i += 1
+
+    return "\n".join(new_lines)
+
+
+def _lift_pydantic_models_before_routes(code: str) -> str:
+    """Move top-level Pydantic model classes before the first FastAPI route.
+
+    Some generated scenario files define ``response_model=FooModel`` routes before
+    ``FooModel`` is declared, which raises ``NameError`` during import and makes
+    the slot fail to start.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return code
+
+    source_lines = code.split("\n")
+
+    def _route_start_lineno(node: ast.AST) -> int | None:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return None
+        if not node.decorator_list:
+            return None
+        for dec in node.decorator_list:
+            if (
+                isinstance(dec, ast.Call)
+                and isinstance(dec.func, ast.Attribute)
+                and isinstance(dec.func.value, ast.Name)
+                and dec.func.value.id == "app"
+                and dec.func.attr in ("get", "post", "put", "patch", "delete", "head", "options")
+                and dec.args
+                and isinstance(dec.args[0], ast.Constant)
+                and isinstance(dec.args[0].value, str)
+            ):
+                return node.decorator_list[0].lineno - 1
+        return None
+
+    def _is_pydantic_model_class(node: ast.AST) -> bool:
+        if not isinstance(node, ast.ClassDef):
+            return False
+        for base in node.bases:
+            if isinstance(base, ast.Name) and base.id == "BaseModel":
+                return True
+            if isinstance(base, ast.Attribute) and base.attr == "BaseModel":
+                return True
+        return False
+
+    first_route_start = None
+    for node in ast.iter_child_nodes(tree):
+        route_start = _route_start_lineno(node)
+        if route_start is not None:
+            first_route_start = route_start if first_route_start is None else min(first_route_start, route_start)
+
+    if first_route_start is None:
+        return code
+
+    model_blocks: list[tuple[int, int]] = []
+    for node in ast.iter_child_nodes(tree):
+        if _is_pydantic_model_class(node) and node.lineno - 1 > first_route_start:
+            model_blocks.append((node.lineno - 1, node.end_lineno - 1))
+
+    if not model_blocks:
+        return code
+
+    model_blocks.sort(key=lambda x: x[0])
+    moved_blocks: list[list[str]] = [source_lines[start : end + 1] for start, end in model_blocks]
+
+    kept_lines = source_lines[:]
+    removed_before_insert = 0
+    for start, end in sorted(model_blocks, key=lambda x: x[0], reverse=True):
+        if start < first_route_start:
+            removed_before_insert += (end - start + 1)
+        del kept_lines[start : end + 1]
+
+    insert_idx = first_route_start - removed_before_insert
+    flattened: list[str] = []
+    for block in moved_blocks:
+        flattened.extend(block)
+        flattened.append("")
+    if flattened and flattened[-1] == "":
+        flattened.pop()
+
+    kept_lines[insert_idx:insert_idx] = flattened
+    return "\n".join(kept_lines)
+
+
 def _generate_server_code(
     full_code: str,
     host: str,
@@ -175,6 +423,11 @@ def _generate_server_code(
     Uses OS ephemeral port (port=0) — the actual port is written to PORT_FILE
     after successful bind.
     """
+    # Fix route ordering conflicts: literal routes must precede parameterized ones
+    full_code = _reorder_fastapi_routes(full_code)
+    # Ensure Pydantic models are available before route decorators use response_model=
+    full_code = _lift_pydantic_models_before_routes(full_code)
+
     new_lines = [
         'import warnings',
         'warnings.filterwarnings("ignore", category=DeprecationWarning)',

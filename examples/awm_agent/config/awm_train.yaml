@@ -74,7 +74,7 @@ custom_reward_function:
     judge_endpoint: "http://127.0.0.1:30080/v1"
     judge_model: "/home/jovyan/models/qwen3_30b_a3b"
     judge_api_key: "EMPTY"
-    judge_timeout: 60
+    judge_timeout: 180
 
 reward_model:
   enable: False

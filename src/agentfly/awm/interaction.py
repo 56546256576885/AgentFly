@@ -356,3 +356,18 @@ class AWMInteraction(BaseInteraction):
         # Release slot: copies artifact then resets DB
         await self._pool.release(slot, final_artifact_path=artifact_path)
         inst["server_slot"] = None  # prevent double release
+
+    async def finalize_interaction(self, instance_id: str, **kwargs) -> None:
+        """Best-effort cleanup for interaction lifecycle end.
+
+        This is called by the agent loop even when termination did not pass
+        through ``generate_response`` (e.g. global length/turn cutoffs).
+        """
+        inst = self._instance_dict.get(instance_id)
+        if inst is None:
+            return
+        try:
+            if inst.get("server_slot") is not None and self._pool is not None:
+                await self._on_terminate(instance_id)
+        finally:
+            self._instance_dict.pop(instance_id, None)
