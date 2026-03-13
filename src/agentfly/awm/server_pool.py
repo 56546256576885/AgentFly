@@ -413,6 +413,52 @@ def _lift_pydantic_models_before_routes(code: str) -> str:
     return "\n".join(kept_lines)
 
 
+def _inject_future_annotations_import(code: str) -> str:
+    """Ensure generated module has postponed evaluation of annotations.
+
+    This avoids import-time NameError when model annotations refer to classes
+    that are defined later in the same generated file.
+    """
+    future_import = "from __future__ import annotations"
+    if re.search(r"^\s*from\s+__future__\s+import\s+annotations\s*$", code, flags=re.MULTILINE):
+        return code
+
+    lines = code.split("\n")
+    insert_idx = 0
+
+    # Keep shebang as first line if present.
+    if lines and lines[0].startswith("#!"):
+        insert_idx = 1
+
+    # Keep module docstring before future import.
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        tree = None
+    if tree and tree.body:
+        first_stmt = tree.body[0]
+        if (
+            isinstance(first_stmt, ast.Expr)
+            and isinstance(getattr(first_stmt, "value", None), ast.Constant)
+            and isinstance(first_stmt.value.value, str)
+        ):
+            insert_idx = max(insert_idx, first_stmt.end_lineno or insert_idx)
+
+    lines.insert(insert_idx, future_import)
+    return "\n".join(lines)
+
+
+def _validate_generated_server_code(code: str, slot_index: int) -> None:
+    """Validate generated code before launching slot process."""
+    try:
+        ast.parse(code)
+    except SyntaxError as e:
+        raise RuntimeError(
+            "generated-server-code-invalid "
+            f"(slot={slot_index}, line={e.lineno}, offset={e.offset}): {e.msg}"
+        ) from e
+
+
 def _generate_server_code(
     full_code: str,
     host: str,
@@ -475,7 +521,8 @@ def _generate_server_code(
 
         new_lines.append(line)
 
-    return "\n".join(new_lines)
+    generated = "\n".join(new_lines)
+    return _inject_future_annotations_import(generated)
 
 
 # ---------------------------------------------------------------------------
@@ -785,6 +832,7 @@ class AWMServerPoolManager:
             host=self._host,
             instance_db_path=slot.instance_db_path,
         )
+        _validate_generated_server_code(code, slot_index=slot.slot_index)
         code_path = os.path.join(self._runtime_dir, "server_code", f"slot_{slot.slot_index}.py")
         with open(code_path, "w") as f:
             f.write(code)
@@ -854,8 +902,9 @@ class AWMServerPoolManager:
         while time.time() - start < timeout:
             if slot.process.poll() is not None:
                 stderr_tail = self._read_stderr_tail(slot)
+                failure_label = self._classify_startup_failure(stderr_tail)
                 raise RuntimeError(
-                    f"Server for slot {slot.slot_index} exited with code "
+                    f"[{failure_label}] Server for slot {slot.slot_index} exited with code "
                     f"{slot.process.returncode} before writing port file. "
                     f"stderr:\n{stderr_tail}"
                 )
@@ -867,6 +916,13 @@ class AWMServerPoolManager:
             await asyncio.sleep(0.1)
         self._metrics["port_file_timeout_count"] += 1
         raise TimeoutError(f"Port file {port_file} not created within {timeout}s")
+
+    @staticmethod
+    def _classify_startup_failure(stderr_tail: str) -> str:
+        """Classify startup failures for easier log filtering."""
+        if "NameError: name" in stderr_tail and "is not defined" in stderr_tail:
+            return "forward-reference/import-time-failure"
+        return "slot-startup-failure"
 
     async def _wait_for_server(self, slot: ServerSlot, timeout: float | None = None) -> None:
         """Wait until the server responds to health checks."""

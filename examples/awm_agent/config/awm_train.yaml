@@ -82,6 +82,7 @@ reward_model:
   reward_manager: naive
 
 trainer:
+  training_mode: sync
   critic_warmup: 0
   n_gpus_per_node: 6
   nnodes: 1
@@ -95,3 +96,11 @@ trainer:
   logger: ["console", "swanlab"]
   project_name: "agentworld"
   experiment_name: "awm-1000sc-train-v2"
+
+one_step_async:
+  trainer:
+    nnodes: 1
+    n_gpus_per_node: 2
+  rollout:
+    nnodes: 1
+    n_gpus_per_node: 2
