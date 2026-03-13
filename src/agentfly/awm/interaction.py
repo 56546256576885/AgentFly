@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from verl.interactions.base import BaseInteraction
 
+from .debug_logging import AWMDebugRunLogger
 from .server_pool import AWMServerPoolManager
 
 logger = logging.getLogger(__name__)
@@ -142,8 +143,14 @@ class AWMInteraction(BaseInteraction):
                         "Reusing existing shared pool key=%s", pool_key,
                     )
                 self._pool = AWMInteraction._shared_pools[pool_key]
+                self._debug_logger = getattr(
+                    self._pool,
+                    "_debug_logger",
+                    AWMDebugRunLogger(f"fallback_{uuid4().hex[:8]}"),
+                )
         else:
             self._pool = None
+            self._debug_logger = AWMDebugRunLogger(f"standalone_{uuid4().hex[:8]}")
             logger.warning("No server_pool config provided; pool-based isolation disabled.")
 
         # Legacy fallback fields (kept for backward compat when pool is not used)
@@ -174,7 +181,22 @@ class AWMInteraction(BaseInteraction):
             # Tool call tracking for trajectory-level rules (paper B.2 rules 4/5)
             "tool_call_history": [],
             "available_tool_names": set(),
+            "release_attempts": 0,
         }
+
+        if self._pool is not None:
+            self._pool.register_instance(
+                instance_id,
+                scenario=scenario,
+                task_idx=task_idx,
+            )
+        self._debug_logger.event(
+            "interaction",
+            "INTERACTION_START_BEGIN",
+            instance_id=instance_id,
+            scenario=scenario,
+            task_idx=task_idx,
+        )
 
         if self._pool is not None:
             # --- Pool-based isolation ---
@@ -186,6 +208,12 @@ class AWMInteraction(BaseInteraction):
             inst["instance_db_path"] = slot.instance_db_path
             inst["initial_db_path"] = slot.template_db_path  # verifier initial = template
             inst["final_db_path"] = None  # set on termination
+            self._pool.update_instance(
+                instance_id,
+                slot_index=slot.slot_index,
+                port=slot.port,
+                owner_instance_id=instance_id,
+            )
         else:
             # --- Legacy single-server mode ---
             inst["server_slot"] = None
@@ -200,6 +228,15 @@ class AWMInteraction(BaseInteraction):
             inst["final_db_path"] = self.final_db_path
 
         self._instance_dict[instance_id] = inst
+        self._debug_logger.event(
+            "interaction",
+            "INTERACTION_START_SUCCESS",
+            instance_id=instance_id,
+            scenario=scenario,
+            task_idx=task_idx,
+            slot_index=slot.slot_index if self._pool is not None else None,
+            port=slot.port if self._pool is not None else None,
+        )
 
         initial_message = (
             f"Task[{task_idx}] in scenario `{scenario}`:\n{task}\n\n"
@@ -345,6 +382,8 @@ class AWMInteraction(BaseInteraction):
         if slot is None or self._pool is None:
             return
 
+        inst["release_attempts"] = int(inst.get("release_attempts", 0)) + 1
+
         # Copy instance DB -> artifact for verifier
         artifact_path = os.path.join(
             self.snapshot_dir,
@@ -353,9 +392,63 @@ class AWMInteraction(BaseInteraction):
         inst["final_db_path"] = artifact_path
         inst["initial_db_path"] = slot.template_db_path
 
-        # Release slot: copies artifact then resets DB
-        await self._pool.release(slot, final_artifact_path=artifact_path)
-        inst["server_slot"] = None  # prevent double release
+        self._debug_logger.event(
+            "interaction",
+            "INTERACTION_TERMINATE_BEGIN",
+            instance_id=instance_id,
+            scenario=inst["scenario"],
+            task_idx=inst["task_idx"],
+            slot_index=slot.slot_index,
+            port=slot.port,
+            artifact_path=artifact_path,
+            release_attempt=inst["release_attempts"],
+        )
+
+        release_error = None
+        try:
+            await self._pool.release(slot, final_artifact_path=artifact_path)
+        except Exception as e:
+            release_error = e
+
+        if release_error is None:
+            inst["server_slot"] = None  # prevent double release
+            self._pool.update_instance(
+                instance_id,
+                slot_index=None,
+                port=None,
+                owner_instance_id=None,
+                release_ok=True,
+            )
+            self._debug_logger.event(
+                "interaction",
+                "INTERACTION_TERMINATE_RESULT",
+                instance_id=instance_id,
+                scenario=inst["scenario"],
+                task_idx=inst["task_idx"],
+                slot_index=slot.slot_index,
+                release_ok=True,
+                artifact_path=artifact_path,
+            )
+            return
+
+        self._pool.update_instance(
+            instance_id,
+            release_ok=False,
+            last_release_error=repr(release_error),
+        )
+        self._debug_logger.event(
+            "interaction",
+            "INTERACTION_TERMINATE_RESULT",
+            level=logging.ERROR,
+            instance_id=instance_id,
+            scenario=inst["scenario"],
+            task_idx=inst["task_idx"],
+            slot_index=slot.slot_index,
+            release_ok=False,
+            artifact_path=artifact_path,
+            error=repr(release_error),
+        )
+        raise release_error
 
     async def finalize_interaction(self, instance_id: str, **kwargs) -> None:
         """Best-effort cleanup for interaction lifecycle end.
@@ -366,8 +459,47 @@ class AWMInteraction(BaseInteraction):
         inst = self._instance_dict.get(instance_id)
         if inst is None:
             return
+        self._debug_logger.event(
+            "interaction",
+            "INTERACTION_FINALIZE_BEGIN",
+            instance_id=instance_id,
+            has_slot=inst.get("server_slot") is not None,
+            scenario=inst.get("scenario"),
+            task_idx=inst.get("task_idx"),
+        )
+        finalize_error = None
+        release_ok = inst.get("server_slot") is None
         try:
             if inst.get("server_slot") is not None and self._pool is not None:
                 await self._on_terminate(instance_id)
+                release_ok = inst.get("server_slot") is None
+        except Exception as e:
+            finalize_error = e
         finally:
-            self._instance_dict.pop(instance_id, None)
+            if release_ok:
+                self._instance_dict.pop(instance_id, None)
+                if self._pool is not None:
+                    self._pool.unregister_instance(instance_id)
+            else:
+                self._debug_logger.event(
+                    "interaction",
+                    "INTERACTION_FINALIZE_PRESERVE_INSTANCE",
+                    level=logging.WARNING,
+                    instance_id=instance_id,
+                    scenario=inst.get("scenario"),
+                    task_idx=inst.get("task_idx"),
+                    error=repr(finalize_error) if finalize_error else "slot_still_present",
+                )
+            self._debug_logger.event(
+                "interaction",
+                "INTERACTION_FINALIZE_RESULT",
+                level=logging.ERROR if finalize_error else logging.INFO,
+                instance_id=instance_id,
+                scenario=inst.get("scenario"),
+                task_idx=inst.get("task_idx"),
+                release_ok=release_ok,
+                instance_removed=release_ok,
+                error=repr(finalize_error) if finalize_error else None,
+            )
+        if finalize_error is not None:
+            raise finalize_error

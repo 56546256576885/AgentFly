@@ -35,6 +35,8 @@ from typing import Any
 
 import httpx
 
+from .debug_logging import AWMDebugRunLogger
+
 logger = logging.getLogger(__name__)
 logger.setLevel(os.getenv("VERL_LOGGING_LEVEL", "WARN"))
 
@@ -76,6 +78,10 @@ class ServerSlot:
     slot_index: int = 0
     state: SlotState = SlotState.FREE
     stderr_file: Any = None        # open file handle for stderr
+    owner_instance_id: str | None = None
+    acquire_seq: int = 0
+    acquired_at: float = 0.0
+    last_activity_at: float = 0.0
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -706,6 +712,8 @@ class AWMServerPoolManager:
         self._slot_acquire_timeout: float = float(config.get("slot_acquire_timeout", 120))
         self._host: str = config.get("host", "127.0.0.1")
         self._run_id: str = config.get("run_id", "")
+        self._debug_logger = AWMDebugRunLogger(self._run_id)
+        self._acquire_seq: int = 0
 
         self._scenario_registry: dict[str, ScenarioInfo] = {}
         self._all_slots: list[ServerSlot] = []
@@ -714,6 +722,7 @@ class AWMServerPoolManager:
         self._global_lock = asyncio.Lock()
         self._initialized = False
         self._envs_data: dict[str, dict] | None = None
+        self._active_instances: dict[str, dict[str, Any]] = {}
 
         # Python binary: use same Python that is running this process
         self._python_bin = sys.executable
@@ -726,6 +735,90 @@ class AWMServerPoolManager:
             "port_file_timeout_count": 0,
             "stale_process_cleanup_count": 0,
         }
+
+        logger.warning("AWM debug logs directory: %s", self._debug_logger.run_dir)
+
+    def register_instance(self, instance_id: str, **fields: Any) -> None:
+        self._active_instances[instance_id] = {"registered_at": time.time(), **fields}
+        self._debug_logger.event("interaction", "INSTANCE_REGISTERED", instance_id=instance_id, **fields)
+
+    def update_instance(self, instance_id: str, **fields: Any) -> None:
+        state = self._active_instances.setdefault(instance_id, {"registered_at": time.time()})
+        state.update(fields)
+        state["updated_at"] = time.time()
+
+    def unregister_instance(self, instance_id: str) -> None:
+        state = self._active_instances.pop(instance_id, None)
+        self._debug_logger.event(
+            "interaction",
+            "INSTANCE_UNREGISTERED",
+            instance_id=instance_id,
+            existed=state is not None,
+        )
+
+    def has_active_instance(self, instance_id: str | None) -> bool:
+        return bool(instance_id) and instance_id in self._active_instances
+
+    def _slot_process_alive(self, slot: ServerSlot) -> bool:
+        return slot.process is not None and slot.process.poll() is None
+
+    def _slot_event(self, event: str, slot: ServerSlot, level: int = logging.INFO, **fields: Any) -> None:
+        payload = {
+            "slot_index": slot.slot_index,
+            "scenario": slot.scenario,
+            "state": slot.state.value,
+            "in_use": slot.in_use,
+            "owner_instance_id": slot.owner_instance_id,
+            "process_pid": slot.process.pid if slot.process else None,
+            "port": slot.port,
+        }
+        payload.update(fields)
+        self._debug_logger.event("pool", event, level=level, **payload)
+
+    def _pool_summary(self) -> dict[str, Any]:
+        alive_processes = sum(1 for slot in self._all_slots if self._slot_process_alive(slot))
+        dead_processes = sum(1 for slot in self._all_slots if slot.process is not None and not self._slot_process_alive(slot))
+        in_use = sum(1 for slot in self._all_slots if slot.in_use)
+        ready_free = sum(1 for slot in self._all_slots if not slot.in_use and slot.state in (SlotState.READY, SlotState.FREE))
+        orphan_candidates = sum(1 for slot in self._all_slots if self._is_orphaned_slot(slot)[0])
+        scenario_free = sum(q.qsize() for q in self._scenario_free.values())
+        return {
+            "pool_size": self._pool_size,
+            "active_instances": len(self._active_instances),
+            "alive_processes": alive_processes,
+            "dead_processes": dead_processes,
+            "in_use": in_use,
+            "ready_free": ready_free,
+            "unassigned": self._unassigned.qsize(),
+            "scenario_free": scenario_free,
+            "orphan_candidates": orphan_candidates,
+        }
+
+    def log_pool_summary(self, event: str, level: int = logging.INFO, **fields: Any) -> None:
+        self._debug_logger.event("pool", event, level=level, **self._pool_summary(), **fields)
+
+    def _is_orphaned_slot(self, slot: ServerSlot) -> tuple[bool, str]:
+        if not slot.in_use:
+            return False, ""
+        if slot.owner_instance_id and not self.has_active_instance(slot.owner_instance_id):
+            return True, "owner_missing"
+        if slot.process is not None and not self._slot_process_alive(slot):
+            return True, "dead_process"
+        return False, ""
+
+    async def reclaim_orphaned_slots(self) -> None:
+        for slot in self._all_slots:
+            orphaned, reason = self._is_orphaned_slot(slot)
+            if not orphaned:
+                continue
+            self._slot_event("POOL_ORPHAN_DETECTED", slot, level=logging.WARNING, reason=reason)
+            async with slot._lock:
+                orphaned, reason = self._is_orphaned_slot(slot)
+                if not orphaned:
+                    continue
+                await self._quarantine_slot(slot)
+                await self._unassigned.put(slot)
+                self._slot_event("POOL_FORCE_RECLAIM", slot, level=logging.WARNING, reason=reason)
 
     async def initialize(self):
         """Pre-create slot metadata (no processes started yet)."""
@@ -765,6 +858,7 @@ class AWMServerPoolManager:
             "AWMServerPoolManager initialized: pool_size=%d run_id=%s runtime_dir=%s",
             self._pool_size, self._run_id, self._runtime_dir,
         )
+        self.log_pool_summary("POOL_INITIALIZED", runtime_dir=self._runtime_dir)
 
     def _load_envs(self) -> dict[str, dict]:
         """Load gen_envs.jsonl into a scenario->env dict."""
@@ -878,6 +972,7 @@ class AWMServerPoolManager:
         slot.scenario = scenario_info.scenario
         slot.template_db_path = scenario_info.template_db_path
         slot.state = SlotState.STARTING
+        slot.last_activity_at = time.time()
 
         # Write PID file for stale cleanup
         self._write_pid_file(slot)
@@ -890,6 +985,7 @@ class AWMServerPoolManager:
         # Wait for server to respond to health checks
         await self._wait_for_server(slot)
         slot.state = SlotState.READY
+        slot.last_activity_at = time.time()
 
     async def _wait_for_port_file(self, port_file: str, slot: ServerSlot, timeout: float | None = None) -> int:
         """Wait for server subprocess to write port file.
@@ -1036,6 +1132,9 @@ class AWMServerPoolManager:
                     pass
         slot.process = None
         slot.mcp_session_id = None
+        slot.owner_instance_id = None
+        slot.acquired_at = 0.0
+        slot.last_activity_at = time.time()
         # Close stderr file handle
         if slot.stderr_file is not None:
             try:
@@ -1053,6 +1152,7 @@ class AWMServerPoolManager:
         slot.scenario = ""
         slot.port = 0
         slot.base_url = ""
+        slot.in_use = False
         slot.state = SlotState.FREE
 
     # -----------------------------------------------------------------------
@@ -1136,20 +1236,42 @@ class AWMServerPoolManager:
         await self.initialize()
         scenario = self._normalize(scenario)
         scenario_info = self._get_scenario_info(scenario)
+        self._active_instances.setdefault(
+            instance_id,
+            {
+                "registered_at": time.time(),
+                "source": "pool_acquire",
+                "scenario": scenario,
+            },
+        )
 
         max_retries = 2
         last_error = None
+        await self.reclaim_orphaned_slots()
 
         for attempt in range(max_retries + 1):
             # Get a slot (from scenario queue, unassigned, or LRU eviction)
             slot = await self._get_available_slot(scenario, scenario_info)
             if slot is None:
                 self._metrics["slot_acquire_timeout_count"] += 1
+                self.log_pool_summary(
+                    "POOL_ACQUIRE_DENIED",
+                    level=logging.ERROR,
+                    scenario=scenario,
+                    instance_id=instance_id,
+                )
                 raise RuntimeError(
                     f"No available slots in pool (size={self._pool_size}). All slots are in use."
                 )
 
             try:
+                self._slot_event(
+                    "POOL_ACQUIRE_BEGIN",
+                    slot,
+                    scenario=scenario,
+                    instance_id=instance_id,
+                    attempt=attempt + 1,
+                )
                 # Start or reuse server process
                 async with slot._lock:
                     await self._start_or_reuse(slot, scenario, scenario_info)
@@ -1165,12 +1287,27 @@ class AWMServerPoolManager:
                     slot.state = SlotState.IN_USE
                     slot.in_use = True
                     slot.last_used = time.time()
+                    slot.last_activity_at = slot.last_used
+                    slot.owner_instance_id = instance_id
+                    self._acquire_seq += 1
+                    slot.acquire_seq = self._acquire_seq
+                    slot.acquired_at = slot.last_used
 
                 logger.info(
                     "POOL_ACQUIRE slot=%d port=%d scenario=%s instance_id=%s "
                     "session=%s reset_count=%d attempt=%d",
                     slot.slot_index, slot.port, scenario, instance_id,
                     slot.mcp_session_id, slot.reset_count, attempt + 1,
+                )
+                self._slot_event(
+                    "POOL_ACQUIRE_SUCCESS",
+                    slot,
+                    scenario=scenario,
+                    instance_id=instance_id,
+                    attempt=attempt + 1,
+                    session_id=slot.mcp_session_id,
+                    reset_count=slot.reset_count,
+                    acquire_seq=slot.acquire_seq,
                 )
                 return slot
 
@@ -1184,6 +1321,15 @@ class AWMServerPoolManager:
                 await self._quarantine_slot(slot)
                 # Put the now-clean slot back to unassigned for reuse
                 await self._unassigned.put(slot)
+                self._slot_event(
+                    "POOL_ACQUIRE_FAIL",
+                    slot,
+                    level=logging.ERROR,
+                    scenario=scenario,
+                    instance_id=instance_id,
+                    attempt=attempt + 1,
+                    error=repr(e),
+                )
                 if attempt < max_retries:
                     continue
 
@@ -1298,19 +1444,50 @@ class AWMServerPoolManager:
     async def release(self, slot: ServerSlot, final_artifact_path: str | None = None) -> None:
         """Release a slot back to the pool."""
         reset_ok = False
+        artifact_ok = final_artifact_path is None
+        release_started_at = time.time()
+        owner_instance_id = slot.owner_instance_id
+        self._slot_event(
+            "POOL_RELEASE_BEGIN",
+            slot,
+            instance_id=owner_instance_id,
+            artifact_path=final_artifact_path or "",
+        )
         async with slot._lock:
             if final_artifact_path:
-                shutil.copy2(slot.instance_db_path, final_artifact_path)
+                try:
+                    shutil.copy2(slot.instance_db_path, final_artifact_path)
+                    artifact_ok = True
+                except Exception as e:
+                    artifact_ok = False
+                    self._slot_event(
+                        "POOL_RELEASE_ARTIFACT_COPY_FAILED",
+                        slot,
+                        level=logging.ERROR,
+                        instance_id=owner_instance_id,
+                        artifact_path=final_artifact_path,
+                        error=repr(e),
+                    )
 
             try:
                 await self._reset_slot_db(slot)
                 reset_ok = True
             except Exception as e:
                 logger.warning(f"Failed to reset slot DB on port {slot.port}: {e}")
+                self._slot_event(
+                    "POOL_RELEASE_RESET_FAILED",
+                    slot,
+                    level=logging.WARNING,
+                    instance_id=owner_instance_id,
+                    error=repr(e),
+                )
 
             slot.in_use = False
             slot.last_used = time.time()
+            slot.last_activity_at = slot.last_used
             slot.state = SlotState.READY
+            slot.owner_instance_id = None
+            slot.acquired_at = 0.0
 
         logger.info(
             "POOL_RELEASE slot=%d port=%d scenario=%s "
@@ -1321,6 +1498,18 @@ class AWMServerPoolManager:
 
         q = self._scenario_free.setdefault(slot.scenario, asyncio.Queue())
         await q.put(slot)
+        owner_state = self._active_instances.get(owner_instance_id)
+        if owner_state and owner_state.get("source") == "pool_acquire":
+            self.unregister_instance(owner_instance_id)
+        self._slot_event(
+            "POOL_RELEASE_RESULT",
+            slot,
+            instance_id=None,
+            artifact_ok=artifact_ok,
+            reset_ok=reset_ok,
+            returned_to_queue=True,
+            elapsed_ms=round((time.time() - release_started_at) * 1000, 3),
+        )
 
     def get_tools_text(self, scenario: str) -> str:
         """Get cached compressed tools text for a scenario."""
@@ -1477,8 +1666,11 @@ class AWMServerPoolManager:
     async def shutdown(self) -> None:
         """Kill all persistent server processes."""
         logger.info("Shutting down AWMServerPoolManager (run_id=%s)...", self._run_id)
+        self.log_pool_summary("POOL_SHUTDOWN_BEGIN")
         for slot in self._all_slots:
             await self._kill_slot_process(slot)
         logger.info(
             "All server processes terminated. Metrics: %s", self._metrics,
         )
+        self.log_pool_summary("POOL_SHUTDOWN_END")
+        self._debug_logger.close()

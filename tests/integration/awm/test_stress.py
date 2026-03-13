@@ -203,6 +203,36 @@ async def _test_rapid_sequential_100():
         await _teardown_pool(pool, runtime_dir)
 
 
+def test_orphan_reclaim_under_repeated_owner_loss():
+    """Repeatedly orphan live slots and ensure reclaim returns capacity."""
+    asyncio.run(_test_orphan_reclaim_under_repeated_owner_loss())
+
+
+async def _test_orphan_reclaim_under_repeated_owner_loss():
+    runtime_dir = os.path.join(_RUNTIME, "orphan_reclaim")
+    scenarios = pick_golden(2)
+    pool = await _create_pool(runtime_dir, pool_size=2)
+    try:
+        for i in range(20):
+            sc = scenarios[i % len(scenarios)]
+            instance_id = f"orphan_{i}"
+            pool.register_instance(instance_id, scenario=sc)
+            slot = await pool.acquire(sc, instance_id)
+
+            # Simulate losing the interaction owner without calling release.
+            pool.unregister_instance(instance_id)
+            await pool.reclaim_orphaned_slots()
+
+            free_count = pool._unassigned.qsize() + sum(q.qsize() for q in pool._scenario_free.values())
+            in_use = sum(1 for s in pool._all_slots if s.in_use)
+            assert free_count + in_use == pool._pool_size
+            assert in_use == 0, f"expected no leaked slots after reclaim iteration {i}"
+
+        assert pool._unassigned.qsize() >= 1
+    finally:
+        await _teardown_pool(pool, runtime_dir)
+
+
 # ---------------------------------------------------------------------------
 # Standalone script mode
 # ---------------------------------------------------------------------------

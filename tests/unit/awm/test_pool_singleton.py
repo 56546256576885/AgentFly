@@ -53,6 +53,32 @@ def _make_config(runtime_dir="/tmp/test_awm_pool", pool_size=4):
     }
 
 
+def _make_bare_pool():
+    pool = AWMServerPoolManager.__new__(AWMServerPoolManager)
+    pool._run_id = "test_run_123"
+    pool._runtime_dir = "/tmp/test_pool"
+    pool._pool_size = 4
+    pool._metrics = {
+        "identity_mismatch_count": 0,
+        "server_restart_count": 0,
+        "slot_acquire_timeout_count": 0,
+        "port_file_timeout_count": 0,
+        "stale_process_cleanup_count": 0,
+    }
+    pool._all_slots = []
+    pool._scenario_free = {}
+    pool._unassigned = asyncio.Queue()
+    pool._global_lock = asyncio.Lock()
+    pool._initialized = True
+    pool._envs_data = {}
+    pool._active_instances = {}
+    pool._acquire_seq = 0
+    pool._debug_logger = MagicMock()
+    pool._slot_event = MagicMock()
+    pool.log_pool_summary = MagicMock()
+    return pool
+
+
 # ---------------------------------------------------------------------------
 # Fix 1: Singleton tests
 # ---------------------------------------------------------------------------
@@ -162,8 +188,7 @@ class TestSlotState:
 class TestIdentityVerification:
     """Test identity mismatch handling."""
 
-    @pytest.mark.asyncio
-    async def test_identity_match_returns_true(self):
+    def test_identity_match_returns_true(self):
         """Matching identity should return True."""
         pool = AWMServerPoolManager.__new__(AWMServerPoolManager)
         pool._run_id = "test_run_123"
@@ -195,12 +220,11 @@ class TestIdentityVerification:
         }
 
         with patch.object(pool, "_get_identity", new_callable=AsyncMock, return_value=identity_response):
-            result = await pool._verify_identity(slot, scenario_info)
+            result = asyncio.run(pool._verify_identity(slot, scenario_info))
             assert result is True
             assert pool._metrics["identity_mismatch_count"] == 0
 
-    @pytest.mark.asyncio
-    async def test_identity_mismatch_returns_false(self):
+    def test_identity_mismatch_returns_false(self):
         """Mismatched identity should return False and increment counter."""
         pool = AWMServerPoolManager.__new__(AWMServerPoolManager)
         pool._run_id = "test_run_123"
@@ -234,7 +258,7 @@ class TestIdentityVerification:
         # Need to mock os.listdir for _read_stderr_tail
         with patch.object(pool, "_get_identity", new_callable=AsyncMock, return_value=wrong_identity):
             with patch("os.listdir", return_value=[]):
-                result = await pool._verify_identity(slot, scenario_info)
+                result = asyncio.run(pool._verify_identity(slot, scenario_info))
                 assert result is False
                 assert pool._metrics["identity_mismatch_count"] == 1
 
@@ -260,3 +284,79 @@ class TestMetrics:
         assert all(v == 0 for v in metrics.values())
         assert "identity_mismatch_count" in metrics
         assert "port_file_timeout_count" in metrics
+
+
+class TestLifecycleRecovery:
+    def test_release_continues_when_artifact_copy_fails(self):
+        pool = _make_bare_pool()
+        slot = ServerSlot(
+            port=8080,
+            process=None,
+            scenario="demo",
+            instance_db_path="/tmp/test.db",
+            template_db_path="/tmp/tpl.db",
+            base_url="http://127.0.0.1:8080",
+            slot_index=0,
+            in_use=True,
+            state=SlotState.IN_USE,
+            owner_instance_id="req-1",
+        )
+        pool._scenario_free["demo"] = asyncio.Queue()
+        pool._reset_slot_db = AsyncMock(return_value={"status": "ok"})
+
+        with patch("agentfly.awm.server_pool.shutil.copy2", side_effect=OSError("copy failed")):
+            asyncio.run(pool.release(slot, final_artifact_path="/tmp/final.db"))
+
+        assert slot.in_use is False
+        assert slot.state == SlotState.READY
+        assert slot.owner_instance_id is None
+        assert pool._scenario_free["demo"].qsize() == 1
+
+    def test_reclaim_orphaned_slot_when_owner_missing(self):
+        pool = _make_bare_pool()
+        slot = ServerSlot(
+            port=8080,
+            process=None,
+            scenario="demo",
+            instance_db_path="/tmp/test.db",
+            template_db_path="/tmp/tpl.db",
+            base_url="http://127.0.0.1:8080",
+            slot_index=1,
+            in_use=True,
+            state=SlotState.IN_USE,
+            owner_instance_id="missing-owner",
+        )
+        pool._all_slots = [slot]
+        pool._quarantine_slot = AsyncMock(side_effect=lambda s: setattr(s, "state", SlotState.FREE))
+
+        asyncio.run(pool.reclaim_orphaned_slots())
+
+        assert pool._unassigned.qsize() == 1
+        reclaimed = asyncio.run(pool._unassigned.get())
+        assert reclaimed is slot
+        pool._quarantine_slot.assert_awaited_once_with(slot)
+
+    def test_reclaim_orphaned_slot_when_process_dead(self):
+        pool = _make_bare_pool()
+        process = MagicMock()
+        process.poll.return_value = 137
+        slot = ServerSlot(
+            port=8080,
+            process=process,
+            scenario="demo",
+            instance_db_path="/tmp/test.db",
+            template_db_path="/tmp/tpl.db",
+            base_url="http://127.0.0.1:8080",
+            slot_index=2,
+            in_use=True,
+            state=SlotState.IN_USE,
+            owner_instance_id="req-1",
+        )
+        pool._active_instances = {"req-1": {"scenario": "demo"}}
+        pool._all_slots = [slot]
+        pool._quarantine_slot = AsyncMock(side_effect=lambda s: setattr(s, "state", SlotState.FREE))
+
+        asyncio.run(pool.reclaim_orphaned_slots())
+
+        assert pool._unassigned.qsize() == 1
+        pool._quarantine_slot.assert_awaited_once_with(slot)

@@ -169,4 +169,5 @@ verl/training_scripts/
 
 # experiment outputs
 experiments/
+awm_debug_logs/
 rollout_trajectories/
