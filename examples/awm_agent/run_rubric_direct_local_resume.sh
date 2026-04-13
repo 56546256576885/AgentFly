@@ -18,7 +18,7 @@ export PYTHONPATH="${SCRIPT_DIR}/../../src:${PYTHONPATH:-}"
 PYTHON_BIN="${PYTHON_BIN:-}"
 
 # CUDA toolkit paths (required by sglang)
-CUDA_ENV="/home/jovyan1/verl/.pixi/envs/default"
+CUDA_ENV="${CUDA_ENV:-}"
 export CUDA_HOME="${CUDA_ENV}"
 export CUDACXX="${CUDA_ENV}/bin/nvcc"
 export NINJA_BIN="${CUDA_ENV}/bin/ninja"
@@ -27,7 +27,7 @@ export CMAKE_MAKE_PROGRAM="${NINJA_BIN}"
 export PATH="${CUDA_ENV}/bin:${PATH}"
 
 # nvidia pip wheel libs
-NVIDIA_SITE="/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/lib/python3.12/site-packages/nvidia"
+NVIDIA_SITE="${NVIDIA_SITE:-}"
 if [[ -d "${NVIDIA_SITE}" ]]; then
   EXTRA_LD=""
   for lib_dir in "${NVIDIA_SITE}"/*/lib; do
