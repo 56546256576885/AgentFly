@@ -2,10 +2,10 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
-VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
 export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+PYTHON_BIN="${PYTHON_BIN:-}"
 
 # Explicitly set CUDA toolkit paths (required by sglang)
 CUDA_ENV="/home/jovyan1/verl/.pixi/envs/default"
@@ -31,7 +31,7 @@ echo "[env] CUDACXX=${CUDACXX}"
 echo "[env] NINJA_BIN=${NINJA_BIN}"
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-}"
 RUN_DIR="${EXPERIMENT_BASE}/rubric_smoke_${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 

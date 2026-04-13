@@ -2,7 +2,7 @@
 """
 生成实验 A (32 tasks) 和实验 B (64 tasks) 的训练 parquet 文件。
 
-数据来源: /home/jovyan1/rubric_env/outputs/rubric_scale/
+数据来源: 
 - 共 66 个目录，其中 64 个有可用的 report.json + rubrics
 - 2 个重名 scenario (communication_messaging_1, content_creation_and_management_1)，
   各有一个无 report 的版本 + 一个可用版本，去重后恰好 64 个独立 task
@@ -232,7 +232,7 @@ def write_readme(output_dir: Path, exp_name: str, num_tasks: int, repeats: int,
 - **独立 task 数**: {num_tasks}
 - **每 task 重复次数**: {repeats}
 - **总行数**: {total_rows}
-- **数据来源**: /home/jovyan1/rubric_env/outputs/rubric_scale/
+- **数据来源**: 
 - **生成时间**: 使用 generate_rubric_scale_parquets.py 生成
 
 ## 训练参数匹配

@@ -14,16 +14,16 @@ set -euo pipefail
 
 CONFIG_NAME="awm_rubric_direct_14b_clean_sglang_overlay"
 
-VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
 
 export PYTHONNOUSERSITE=1
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
-TMUX_BIN="${TMUX_BIN:-/home/jovyan1/.pixi/envs/tmux/bin/tmux}"
+PYTHON_BIN="${PYTHON_BIN:-}"
+TMUX_BIN="${TMUX_BIN:-}"
 TMUX_ENV=(env -u TERMINFO -u TERMINFO_DIRS TERM=xterm-256color)
 SKIP_JUDGE_START="${SKIP_JUDGE_START:-0}"
-OVERLAY_ROOT="${OVERLAY_ROOT:-/home/jovyan1/AgentFly/package_overlay/20260412_sglang_h20lean}"
-TOOLCHAIN_ENV="${TOOLCHAIN_ENV:-/home/jovyan1/verl/.pixi/envs/default}"
+OVERLAY_ROOT="${OVERLAY_ROOT:-}"
+TOOLCHAIN_ENV="${TOOLCHAIN_ENV:-}"
 export SGLANG_OVERLAY_ROOT="${OVERLAY_ROOT}"
 export SGLANG_CUDA_HOME="${TOOLCHAIN_ENV}"
 export SGLANG_CUDACXX="${TOOLCHAIN_ENV}/bin/nvcc"
@@ -32,7 +32,7 @@ export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
 source "${SCRIPT_DIR}/setup_sglang_env.sh"
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-}"
 RUN_DIR="${EXPERIMENT_BASE}/${CONFIG_NAME}_${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 

@@ -7,7 +7,7 @@ injected by the tokenizer via the `tools` parameter.
 
 Usage:
     python prepare_awm_direct_dataset.py \
-        --rubrics /home/jovyan1/data/awm_openai_rubrics/clean_rubrics.jsonl \
+        --rubrics  \
         --output datasets/awm_direct_rubrics.parquet
 """
 from __future__ import annotations

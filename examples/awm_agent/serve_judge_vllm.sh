@@ -2,10 +2,10 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
-VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
 export PYTHONNOUSERSITE=1
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+PYTHON_BIN="${PYTHON_BIN:-}"
 source "${SCRIPT_DIR}/setup_sglang_env.sh"
 
 # Example: dedicate 2 GPUs for the judge service.

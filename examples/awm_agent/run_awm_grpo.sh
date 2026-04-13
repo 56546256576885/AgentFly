@@ -2,11 +2,11 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
-VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
 export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
 export PYTHONNOUSERSITE=1
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+PYTHON_BIN="${PYTHON_BIN:-}"
 source "${SCRIPT_DIR}/setup_sglang_env.sh"
 
 CONFIG_PATH="${CONFIG_PATH:-"${SCRIPT_DIR}/config"}"
@@ -36,7 +36,7 @@ PY
 
 # ── Experiment directory: one folder per run ──
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-}"
 RUN_DIR="${EXPERIMENT_BASE}/${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 

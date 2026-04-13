@@ -71,7 +71,7 @@ def write_nested_readme(
 - **独立 task 数**: {num_tasks}
 - **每 task 重复次数**: {repeats}
 - **总行数**: {total_rows}
-- **数据来源**: /home/jovyan1/rubric_env/outputs/rubric_scale/
+- **数据来源**: 
 - **构造方式**: 基于现有 A/B 扩展，保持嵌套关系
 
 ## 嵌套关系

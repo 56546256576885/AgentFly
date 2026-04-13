@@ -8,10 +8,10 @@ set -euo pipefail
 
 CONFIG_NAME="awm_rubric_direct_local"
 
-VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
 export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+PYTHON_BIN="${PYTHON_BIN:-}"
 
 # CUDA toolkit paths (required by sglang)
 CUDA_ENV="/home/jovyan1/verl/.pixi/envs/default"
@@ -33,7 +33,7 @@ if [[ -d "${NVIDIA_SITE}" ]]; then
 fi
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-}"
 RUN_DIR="${EXPERIMENT_BASE}/${CONFIG_NAME}_${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 
