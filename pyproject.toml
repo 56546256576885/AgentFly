@@ -119,5 +119,5 @@ agentfly-sglang056-onesync = {features = []}
 [tool.pixi.tasks]
 bootstrap = "python -m pip install -e '.[verl,dev]'"
 bootstrap-sglang056-onesync = "python -m pip install -e '.[verl,dev]' && python -m pip install --no-deps 'sglang==0.5.6'"
-prepare-awm = "python /home/jovyan/AgentFly/examples/awm_agent/prepare_awm_dataset.py"
-train-awm = "bash /home/jovyan/AgentFly/examples/awm_agent/run_awm_grpo.sh"
+prepare-awm = "python /home/jovyan1/AgentFly/examples/awm_agent/prepare_awm_dataset.py"
+train-awm = "bash /home/jovyan1/AgentFly/examples/awm_agent/run_awm_grpo.sh"

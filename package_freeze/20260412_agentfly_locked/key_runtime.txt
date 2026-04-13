@@ -1,0 +1,6 @@
+torch OK 2.7.1+cu126 /home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/lib/python3.12/site-packages/torch/__init__.py
+transformers OK 5.3.0 /home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/lib/python3.12/site-packages/transformers/__init__.py
+sglang OK 0.5.2 /home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/lib/python3.12/site-packages/sglang/__init__.py
+flash_attn OK 2.8.3 /home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/lib/python3.12/site-packages/flash_attn/__init__.py
+flash_attn_3 OK n/a None
+sgl_kernel ERR ImportError /home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/lib/python3.12/site-packages/sgl_kernel/common_ops.abi3.so: undefined symbol: _ZN3c104cuda9SetDeviceEab

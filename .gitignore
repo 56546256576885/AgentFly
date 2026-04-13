@@ -1,6 +1,7 @@
 
 **/*.pt
 **/checkpoints
+package_rebuild/
 **/wget-log
 **/_build/
 **/*.ckpt

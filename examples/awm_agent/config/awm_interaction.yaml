@@ -2,12 +2,12 @@ interaction:
   - name: awm_interaction
     class_name: agentfly.awm.interaction.AWMInteraction
     config:
-      snapshot_dir: /tmp/awm_runtime/snapshots
+      snapshot_dir: /home/jovyan1/data/agentfly_snapshots
       format_penalty: -1.0
       normal_continue_message: "Continue solving the task with tool calls. When done, directly output the answer or summary."
       server_pool:
-        envs_load_path: /home/jovyan/data/AgentWorldModel-1K/gen_envs.jsonl
-        db_base_dir: /home/jovyan/data/AgentWorldModel-1K/databases
+        envs_load_path: /home/jovyan1/data/AgentWorldModel-1K/gen_envs.jsonl
+        db_base_dir: /home/jovyan1/data/AgentWorldModel-1K/databases
         runtime_dir: /tmp/awm_runtime
         pool_size: 192
         server_startup_timeout: 120

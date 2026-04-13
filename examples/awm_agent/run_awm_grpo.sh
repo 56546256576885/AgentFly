@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERL_HOME="${VERL_HOME:-/home/jovyan/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
 cd "${VERL_HOME}"
-export PYTHONPATH="/home/jovyan/AgentFly/src:${PYTHONPATH:-}"
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
-source /home/jovyan/AgentFly/examples/awm_agent/setup_sglang_env.sh
+export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+export PYTHONNOUSERSITE=1
+PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+source /home/jovyan1/AgentFly/examples/awm_agent/setup_sglang_env.sh
 
-CONFIG_PATH="${CONFIG_PATH:-/home/jovyan/AgentFly/examples/awm_agent/config}"
+CONFIG_PATH="${CONFIG_PATH:-/home/jovyan1/AgentFly/examples/awm_agent/config}"
 CONFIG_NAME="${CONFIG_NAME:-awm_train}"
 CONFIG_FILE="${CONFIG_PATH}/${CONFIG_NAME}.yaml"
 
@@ -34,7 +35,7 @@ PY
 
 # ── Experiment directory: one folder per run ──
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
 RUN_DIR="${EXPERIMENT_BASE}/${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 
@@ -81,6 +82,9 @@ fi
 
 echo "=== Training Mode: ${TRAINING_MODE} ==="
 echo "=== Entry Module: ${MODULE} ==="
+echo "=== Resume Mode: $(get_cfg_value "trainer.resume_mode" "disable") ==="
+echo "=== Resume Path: $(get_cfg_value "trainer.resume_from_path" "null") ==="
+echo "=== Total Training Steps: $(get_cfg_value "trainer.total_training_steps" "0") ==="
 
 "${PYTHON_BIN}" -m "${MODULE}" \
   --config-path="${CONFIG_PATH}" \

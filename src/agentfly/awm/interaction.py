@@ -288,6 +288,7 @@ class AWMInteraction(BaseInteraction):
             "verifier_code": inst["verifier_code"],
             "initial_db_path": inst.get("initial_db_path"),
             "final_db_path": inst.get("final_db_path"),
+            "initial_db_artifact": inst.get("initial_db_artifact"),
         }
 
         if kwargs.get("force_terminate", False):
@@ -295,6 +296,7 @@ class AWMInteraction(BaseInteraction):
             await self._on_terminate(instance_id)
             _base_fields["initial_db_path"] = inst.get("initial_db_path")
             _base_fields["final_db_path"] = inst.get("final_db_path")
+            _base_fields["initial_db_artifact"] = inst.get("initial_db_artifact")
 
             # Determine force_terminate reason from latest tool_call_history
             history = inst.get("tool_call_history", [])
@@ -344,6 +346,7 @@ class AWMInteraction(BaseInteraction):
                 await self._on_terminate(instance_id)
                 _base_fields["initial_db_path"] = inst.get("initial_db_path")
                 _base_fields["final_db_path"] = inst.get("final_db_path")
+                _base_fields["initial_db_artifact"] = inst.get("initial_db_artifact")
                 return True, f"Format violation: {violation}.", self.format_penalty, {
                     **_base_fields,
                     "reason": "format_violation",
@@ -359,6 +362,7 @@ class AWMInteraction(BaseInteraction):
             await self._on_terminate(instance_id)
             _base_fields["initial_db_path"] = inst.get("initial_db_path")
             _base_fields["final_db_path"] = inst.get("final_db_path")
+            _base_fields["initial_db_artifact"] = inst.get("initial_db_artifact")
             return True, "Task submission received.", None, {
                 **_base_fields,
                 "reason": "normal_termination",
@@ -419,6 +423,17 @@ class AWMInteraction(BaseInteraction):
                 owner_instance_id=None,
                 release_ok=True,
             )
+            # Best-effort: copy initial_db to persistent directory
+            try:
+                initial_artifact = os.path.join(
+                    self.snapshot_dir,
+                    f"{inst['scenario']}_{inst['task_idx']}_{instance_id}.initial.db",
+                )
+                shutil.copy2(slot.template_db_path, initial_artifact)
+                inst["initial_db_artifact"] = initial_artifact
+            except Exception as e:
+                logger.warning(f"Failed to copy initial DB artifact: {e}")
+                inst["initial_db_artifact"] = None
             self._debug_logger.event(
                 "interaction",
                 "INTERACTION_TERMINATE_RESULT",
@@ -450,15 +465,19 @@ class AWMInteraction(BaseInteraction):
         )
         raise release_error
 
-    async def finalize_interaction(self, instance_id: str, **kwargs) -> None:
+    async def finalize_interaction(self, instance_id: str, **kwargs) -> dict[str, Any] | None:
         """Best-effort cleanup for interaction lifecycle end.
 
         This is called by the agent loop even when termination did not pass
         through ``generate_response`` (e.g. global length/turn cutoffs).
+
+        Returns a dict of artifact metadata (final_db_path, initial_db_path,
+        initial_db_artifact, final_answer) collected before the instance is
+        removed, or None if the instance was already finalized.
         """
         inst = self._instance_dict.get(instance_id)
         if inst is None:
-            return
+            return None
         self._debug_logger.event(
             "interaction",
             "INTERACTION_FINALIZE_BEGIN",
@@ -476,6 +495,12 @@ class AWMInteraction(BaseInteraction):
         except Exception as e:
             finalize_error = e
         finally:
+            # Collect artifact metadata before pop
+            artifact_meta = {}
+            for key in ("final_db_path", "initial_db_path", "initial_db_artifact", "final_answer"):
+                if key in inst and inst[key] is not None:
+                    artifact_meta[key] = inst[key]
+
             if release_ok:
                 self._instance_dict.pop(instance_id, None)
                 if self._pool is not None:
@@ -503,3 +528,4 @@ class AWMInteraction(BaseInteraction):
             )
         if finalize_error is not None:
             raise finalize_error
+        return artifact_meta or None

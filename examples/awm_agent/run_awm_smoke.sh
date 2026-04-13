@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERL_HOME="${VERL_HOME:-/home/jovyan/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
 cd "${VERL_HOME}"
-export PYTHONPATH="/home/jovyan/AgentFly/src:${PYTHONPATH:-}"
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
-source /home/jovyan/AgentFly/examples/awm_agent/setup_sglang_env.sh
+export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+source /home/jovyan1/AgentFly/examples/awm_agent/setup_sglang_env.sh
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
 RUN_DIR="${EXPERIMENT_BASE}/smoke_${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 
@@ -25,7 +25,7 @@ echo "=== Smoke Test Start: $(date) ==="
 echo "=== Run Dir: ${RUN_DIR} ==="
 
 "${PYTHON_BIN}" -m verl.trainer.main_ppo \
-  --config-path=/home/jovyan/AgentFly/examples/awm_agent/config \
+  --config-path=/home/jovyan1/AgentFly/examples/awm_agent/config \
   --config-name=awm_smoke \
   trainer.experiment_name="awm-10sc-smoke-${TIMESTAMP}" \
   trainer.rollout_data_dir="${RUN_DIR}/rollout_trajectories" \

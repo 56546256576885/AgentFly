@@ -1,0 +1,2 @@
+tmux new-session -d -s awm 'cd /home/jovyan1/AgentFly && unset PIXI_ENV PYTHON_BIN && PIXI_ENV=/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked PYTHON_BIN=/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python
+CONFIG_NAME=awm_train /home/jovyan1/AgentFly/examples/awm_agent/run_awm_grpo.sh'

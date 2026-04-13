@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 
-DEBUG_LOG_ROOT = os.getenv("AGENTFLY_AWM_DEBUG_LOG_ROOT", "/home/jovyan/AgentFly/awm_debug_logs")
+DEBUG_LOG_ROOT = os.getenv("AGENTFLY_AWM_DEBUG_LOG_ROOT", "/home/jovyan1/AgentFly/awm_debug_logs")
 
 
 def _sanitize_component(component: str) -> str:

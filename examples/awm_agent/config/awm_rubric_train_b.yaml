@@ -1,0 +1,107 @@
+hydra:
+  searchpath:
+    - file://verl/trainer/config
+
+defaults:
+  - ppo_trainer
+  - _self_
+
+data:
+  train_files: ["/home/jovyan1/AgentFly/examples/awm_agent/datasets/exp_b_64tasks/awm_rubric_b_64tasks.parquet"]
+  val_files: ["/home/jovyan1/AgentFly/examples/awm_agent/datasets/exp_b_64tasks/awm_rubric_b_64tasks.parquet"]
+  prompt_key: prompt
+  max_prompt_length: 4096
+  max_response_length: 4096
+  train_batch_size: 64
+  dataloader_num_workers: 0
+  return_raw_chat: True
+  return_full_prompt: False
+  use_shm: False
+
+actor_rollout_ref:
+  hybrid_engine: True
+  model:
+    path: /data/rubrics/models/Qwen3-8B
+  rollout:
+    name: sglang
+    n: 16
+    tensor_model_parallel_size: 1
+    data_parallel_size: 1
+    gpu_memory_utilization: 0.5
+    max_num_batched_tokens: 32768
+    max_model_len: 32768
+    log_prob_micro_batch_size_per_gpu: 4
+    temperature: 1.0
+    top_p: 0.95
+    agent:
+      default_agent_loop: tool_agent
+      num_workers: 16
+    multi_turn:
+      enable: True
+      format: hermes
+      tool_config_path: "/home/jovyan1/AgentFly/examples/awm_agent/config/awm_tool_config.yaml"
+      interaction_config_path: "/home/jovyan1/AgentFly/examples/awm_agent/config/awm_interaction.yaml"
+      max_assistant_turns: 20
+      max_user_turns: 20
+      max_parallel_calls: 1
+      max_tool_response_length: 4096
+      direct_call_policy: "fallback"
+
+  actor:
+    optim:
+      lr: 7e-7
+    ppo_mini_batch_size: 16
+    ppo_micro_batch_size_per_gpu: 2
+    ppo_epochs: 1
+    clip_ratio_high: 0.28
+    use_kl_loss: True
+    kl_loss_coef: 0.001
+    kl_loss_type: low_var_kl
+
+  ref:
+    log_prob_micro_batch_size_per_gpu: 4
+
+algorithm:
+  adv_estimator: grpo
+  use_kl_in_reward: False
+
+custom_reward_function:
+  path: "/home/jovyan1/AgentFly/src/agentfly/awm/reward_score.py"
+  name: compute_score
+  reward_kwargs:
+    use_rubric_env: true
+    adjudicator_endpoint: "https://api.ai-gaochao.cn/v1"
+    adjudicator_model: "gpt-5-mini"
+    adjudicator_api_key: "EMPTY"
+    adjudicator_timeout: 120
+    adjudicator_max_tokens: 768
+    adjudicator_max_retries: 5
+    adjudicator_reasoning_effort: "none"
+    judge_endpoint: "https://api.ai-gaochao.cn/v1"
+    judge_model: "gpt-5-mini"
+    judge_api_key: "EMPTY"
+    judge_timeout: 120
+    judge_max_tokens: 768
+    judge_max_retries: 5
+    judge_reasoning_effort: "none"
+
+reward_model:
+  enable: False
+  use_reward_loop: True
+  reward_manager: naive
+
+trainer:
+  training_mode: sync
+  critic_warmup: 0
+  n_gpus_per_node: 8
+  nnodes: 1
+  total_epochs: 100
+  total_training_steps: 60
+  val_before_train: False
+  save_freq: 10
+  test_freq: -1
+  rollout_data_dir: ""
+  resume_mode: disable
+  logger: ["console", "swanlab"]
+  project_name: "agentworld"
+  experiment_name: "awm-rubric-train-b"

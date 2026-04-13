@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERL_HOME="${VERL_HOME:-/home/jovyan/AgentFly/verl}"
+VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
 cd "${VERL_HOME}"
-export PYTHONPATH="/home/jovyan/AgentFly/src:${PYTHONPATH:-}"
-PYTHON_BIN="${PYTHON_BIN:-/home/jovyan/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
-source /home/jovyan/AgentFly/examples/awm_agent/setup_sglang_env.sh
+export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
+source /home/jovyan1/AgentFly/examples/awm_agent/setup_sglang_env.sh
 
-CONFIG_PATH="${CONFIG_PATH:-/home/jovyan/AgentFly/examples/awm_agent/config}"
+CONFIG_PATH="${CONFIG_PATH:-/home/jovyan1/AgentFly/examples/awm_agent/config}"
 CONFIG_NAME="${CONFIG_NAME:-awm_train}"
 CONFIG_FILE="${CONFIG_PATH}/${CONFIG_NAME}.yaml"
 
@@ -17,7 +17,7 @@ if [[ ! -f "${CONFIG_FILE}" ]]; then
 fi
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan/AgentFly/experiments}"
+EXPERIMENT_BASE="${EXPERIMENT_BASE:-/home/jovyan1/AgentFly/experiments}"
 RUN_DIR="${EXPERIMENT_BASE}/one_step_async_${TIMESTAMP}"
 mkdir -p "${RUN_DIR}/rollout_trajectories"
 
@@ -77,7 +77,7 @@ JUDGE_PORT="${JUDGE_PORT}" \
 JUDGE_HOST="0.0.0.0" \
 JUDGE_TP_SIZE="${JUDGE_TP_SIZE}" \
 CUDA_VISIBLE_DEVICES="${JUDGE_CUDA_VISIBLE_DEVICES}" \
-  /home/jovyan/AgentFly/examples/awm_agent/serve_judge_vllm.sh >"${JUDGE_LOG_FILE}" 2>&1 &
+  /home/jovyan1/AgentFly/examples/awm_agent/serve_judge_vllm.sh >"${JUDGE_LOG_FILE}" 2>&1 &
 JUDGE_PID=$!
 
 echo "Waiting for judge to become ready..."

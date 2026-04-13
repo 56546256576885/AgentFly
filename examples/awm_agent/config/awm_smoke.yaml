@@ -7,8 +7,8 @@ defaults:
   - _self_
 
 data:
-  train_files: ["/home/jovyan/AgentFly/examples/awm_agent/datasets/awm_1000scenarios.parquet"]
-  val_files: ["/home/jovyan/AgentFly/examples/awm_agent/datasets/awm_1000scenarios.parquet"]
+  train_files: ["/home/jovyan1/AgentFly/examples/awm_agent/datasets/awm_1000scenarios.parquet"]
+  val_files: ["/home/jovyan1/AgentFly/examples/awm_agent/datasets/awm_1000scenarios.parquet"]
   prompt_key: prompt
   max_prompt_length: 4096
   max_response_length: 4096
@@ -21,7 +21,7 @@ data:
 actor_rollout_ref:
   hybrid_engine: True
   model:
-    path: /home/jovyan/models/qwen3_30b_a3b
+    path: /home/jovyan1/models/qwen3_30b_a3b
   rollout:
     name: sglang
     n: 16
@@ -39,8 +39,8 @@ actor_rollout_ref:
     multi_turn:
       enable: True
       format: hermes
-      tool_config_path: "/home/jovyan/AgentFly/examples/awm_agent/config/awm_tool_config.yaml"
-      interaction_config_path: "/home/jovyan/AgentFly/examples/awm_agent/config/awm_interaction.yaml"
+      tool_config_path: "/home/jovyan1/AgentFly/examples/awm_agent/config/awm_tool_config.yaml"
+      interaction_config_path: "/home/jovyan1/AgentFly/examples/awm_agent/config/awm_interaction.yaml"
       max_assistant_turns: 20
       max_user_turns: 20
       max_parallel_calls: 1
@@ -66,11 +66,11 @@ algorithm:
   use_kl_in_reward: False
 
 custom_reward_function:
-  path: "/home/jovyan/AgentFly/src/agentfly/awm/reward_score.py"
+  path: "/home/jovyan1/AgentFly/src/agentfly/awm/reward_score.py"
   name: compute_score
   reward_kwargs:
     judge_endpoint: "http://127.0.0.1:30080/v1"
-    judge_model: "/home/jovyan/models/qwen3_30b_a3b"
+    judge_model: "/home/jovyan1/models/qwen3_30b_a3b"
     judge_api_key: "EMPTY"
     judge_timeout: 60
 

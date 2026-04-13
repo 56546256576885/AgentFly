@@ -92,6 +92,7 @@ class AWMApiTool(BaseTool):
                 "initial_db_path",
                 "final_db_path",
                 "final_answer",
+                "initial_db_artifact",
             ]:
                 if key in interaction_ref:
                     agent_data.extra_fields[key] = interaction_ref.get(key)

@@ -5,7 +5,7 @@ import re
 from collections import defaultdict, Counter
 from pathlib import Path
 
-TRAJ_DIR = Path("/home/jovyan/AgentFly/experiments/smoke_20260306_215154/rollout_trajectories/20260306_220030")
+TRAJ_DIR = Path("/home/jovyan1/AgentFly/experiments/smoke_20260306_215154/rollout_trajectories/20260306_220030")
 
 def load_all_trajectories():
     records = []

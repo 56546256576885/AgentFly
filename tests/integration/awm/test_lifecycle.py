@@ -163,7 +163,7 @@ asyncio.run(main())
         [python_for_subprocess, "-c", script],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        cwd="/home/jovyan/AgentFly",
+        cwd="/home/jovyan1/AgentFly",
     )
 
     try:
@@ -438,7 +438,7 @@ asyncio.run(main())
         [sys.executable, "-c", script],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        cwd="/home/jovyan/AgentFly",
+        cwd="/home/jovyan1/AgentFly",
     )
 
     try:
