@@ -28,7 +28,7 @@ export CONFIG_NAME
 export EXPERIMENT_NAME="${CONFIG_NAME}-${TIMESTAMP}"
 
 # Use the same known-good CUDA toolkit env as rubric training.
-# The nvidia wheel wrapper in agentfly-locked hardcodes /home/jovyan,
+# The nvidia wheel wrapper in agentfly-locked may hardcode the build user home,
 # which breaks flashinfer JIT on this machine.
 export SGLANG_CUDA_HOME="${SGLANG_CUDA_HOME:-}"
 export SGLANG_CUDACXX="${SGLANG_CUDA_HOME}/bin/nvcc"
