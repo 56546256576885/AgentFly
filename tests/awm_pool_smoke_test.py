@@ -4,8 +4,8 @@
 输出清晰的诊断报告，用于排查应用层 vs 模型行为问题。
 
 用法：
-  cd /home/jovyan1/AgentFly
-  PYTHONPATH=src /home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python \
+  cd <repo-root>
+  PYTHONPATH=src .pixi/envs/agentfly-locked/bin/python \
     tests/awm_pool_smoke_test.py [--scenarios N] [--runtime-dir DIR]
 """
 
@@ -34,8 +34,8 @@ from agentfly.awm.server_pool import (
 # ---------------------------------------------------------------------------
 
 _DEFAULT_PARQUET = "examples/awm_agent/datasets/awm_10scenarios_smoke.parquet"
-_DEFAULT_ENVS = "/home/jovyan1/data/AgentWorldModel-1K/gen_envs.jsonl"
-_DEFAULT_DB_DIR = "/home/jovyan1/data/AgentWorldModel-1K/databases"
+_DEFAULT_ENVS = os.getenv("AWM_ENVS_PATH", "data/AgentWorldModel-1K/gen_envs.jsonl")
+_DEFAULT_DB_DIR = os.getenv("AWM_DB_DIR", "data/AgentWorldModel-1K/databases")
 _DEFAULT_RUNTIME = "/tmp/awm_test_runtime"
 _DEFAULT_PORT_START = 11000  # legacy, no longer used (ephemeral ports)
 _SCENARIO_TIMEOUT = 60  # seconds per scenario

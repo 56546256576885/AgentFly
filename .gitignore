@@ -172,3 +172,8 @@ verl/training_scripts/
 experiments/
 awm_debug_logs/
 rollout_trajectories/
+
+# personal docs and experiment data
+results/
+wheels/
+examples/awm_agent/wheels/

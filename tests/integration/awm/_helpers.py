@@ -35,8 +35,8 @@ from agentfly.awm.server_pool import (  # noqa: E402
 # Constants
 # ---------------------------------------------------------------------------
 
-ENVS_LOAD_PATH = "/home/jovyan1/data/AgentWorldModel-1K/gen_envs.jsonl"
-DB_BASE_DIR = "/home/jovyan1/data/AgentWorldModel-1K/databases"
+ENVS_LOAD_PATH = os.getenv("AWM_ENVS_PATH", "data/AgentWorldModel-1K/gen_envs.jsonl")
+DB_BASE_DIR = os.getenv("AWM_DB_DIR", "data/AgentWorldModel-1K/databases")
 RUNTIME_DIR_BASE = "/tmp/awm_integration_tests"
 PYTHON_BIN = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
