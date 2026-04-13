@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
 VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
 cd "${VERL_HOME}"
 export PYTHONNOUSERSITE=1
 PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
-source /home/jovyan1/AgentFly/examples/awm_agent/setup_sglang_env.sh
+source "${SCRIPT_DIR}/setup_sglang_env.sh"
 
 # Example: dedicate 2 GPUs for the judge service.
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-6,7}"
 
-JUDGE_MODEL_PATH="${JUDGE_MODEL_PATH:-/home/jovyan1/models/qwen3_30b_a3b}"
+JUDGE_MODEL_PATH="${JUDGE_MODEL_PATH:-${JUDGE_MODEL_PATH:-/data/rubrics/models/qwen3_30b_a3b}}"
 JUDGE_HOST="${JUDGE_HOST:-0.0.0.0}"
 JUDGE_PORT="${JUDGE_PORT:-30080}"
 JUDGE_TP_SIZE="${JUDGE_TP_SIZE:-2}"

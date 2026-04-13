@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="${ROOT_DIR:-/home/jovyan1/AgentFly/awm_debug_logs}"
+ROOT_DIR="${ROOT_DIR:-awm_debug_logs}"
 KEEP_DIRS="${KEEP_DIRS:-50}"
 SLEEP_SECONDS="${SLEEP_SECONDS:-600}"
 EXCLUDE_NAME="${EXCLUDE_NAME:-tmux}"

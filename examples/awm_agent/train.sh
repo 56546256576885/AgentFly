@@ -1,2 +1,7 @@
-tmux new-session -d -s awm 'cd /home/jovyan1/AgentFly && unset PIXI_ENV PYTHON_BIN && PIXI_ENV=/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked PYTHON_BIN=/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python
-CONFIG_NAME=awm_train /home/jovyan1/AgentFly/examples/awm_agent/run_awm_grpo.sh'
+#!/bin/bash
+# Quick launcher: starts AWM training in a detached tmux session.
+# Run from the repo root: bash examples/awm_agent/train.sh
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+tmux new-session -d -s awm \
+  "cd ${REPO_ROOT} && CONFIG_NAME=awm_train bash ${SCRIPT_DIR}/run_awm_grpo.sh"

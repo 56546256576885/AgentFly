@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """
 在不改动现有 A/B 数据集的前提下，基于当前已落盘的 B 数据集继续扩展生成
@@ -24,7 +25,7 @@ import pandas as pd
 import generate_rubric_scale_parquets as base
 
 
-OUTPUT_BASE = Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets")
+OUTPUT_BASE = Path(os.getenv("OUTPUT_BASE", "."))
 A_PARQUET = OUTPUT_BASE / "exp_a_32tasks" / "awm_rubric_a_32tasks.parquet"
 B_PARQUET = OUTPUT_BASE / "exp_b_64tasks" / "awm_rubric_b_64tasks.parquet"
 C_OUTPUT = OUTPUT_BASE / "exp_c_128tasks"

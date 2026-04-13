@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
 # Usage:
@@ -65,7 +66,7 @@ echo "=== Config: ${CONFIG_NAME} ==="
 echo "=== Run Dir: ${RUN_DIR} ==="
 
 "${PYTHON_BIN}" -m verl.trainer.main_ppo \
-  --config-path=/home/jovyan1/AgentFly/examples/awm_agent/config \
+  --config-path="${SCRIPT_DIR}/config" \
   --config-name="${CONFIG_NAME}" \
   trainer.experiment_name="${CONFIG_NAME}-${TIMESTAMP}" \
   trainer.rollout_data_dir="${RUN_DIR}/rollout_trajectories" \

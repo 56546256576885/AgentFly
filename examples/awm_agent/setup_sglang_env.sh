@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Company policy: always pin CUDA toolkit/Ninja paths when launching sglang.
-PIXI_ENV=${PIXI_ENV:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked}
+PIXI_ENV="${PIXI_ENV:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.pixi/envs/agentfly-locked}"
 PY_VER=${PY_VER:-3.12}
 NVIDIA_SITE="${PIXI_ENV}/lib/python${PY_VER}/site-packages/nvidia"
 SGLANG_OVERLAY_ROOT_VALUE="${SGLANG_OVERLAY_ROOT:-}"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
 # Usage:
@@ -60,8 +61,8 @@ trap cleanup EXIT
 # Step 1: Start local judge on GPU 6,7 (Qwen3.5-35B-A3B, tp=2)
 echo "=== Starting local judge (GPU 6,7, Qwen3.5-35B-A3B) ==="
 CUDA_VISIBLE_DEVICES=6,7 \
-  bash -c "cd /home/jovyan1/qwen3_5 && NCCL_SOCKET_IFNAME=lo pixi run python -m sglang.launch_server \
-    --model-path /home/jovyan1/models/Qwen3.5-35B-A3B \
+  bash -c "cd "${SGLANG_PROJ_DIR:-/data/rubrics/qwen3_5}" && NCCL_SOCKET_IFNAME=lo pixi run python -m sglang.launch_server \
+    --model-path ${SGLANG_MODEL_PATH:-/data/rubrics/models/Qwen3.5-35B-A3B} \
     --host 0.0.0.0 \
     --port 30080 \
     --nccl-port 25000 \
@@ -95,7 +96,7 @@ echo "=== Starting training (GPU 0-5, 6 GPUs) ==="
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 \
 MASTER_PORT=29500 \
 "${PYTHON_BIN}" -m verl.trainer.main_ppo \
-  --config-path=/home/jovyan1/AgentFly/examples/awm_agent/config \
+  --config-path="${SCRIPT_DIR}/config" \
   --config-name="${CONFIG_NAME}" \
   trainer.experiment_name="${CONFIG_NAME}-${TIMESTAMP}" \
   trainer.rollout_data_dir="${RUN_DIR}/rollout_trajectories" \

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
 VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
@@ -6,9 +7,9 @@ cd "${VERL_HOME}"
 export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
 export PYTHONNOUSERSITE=1
 PYTHON_BIN="${PYTHON_BIN:-/home/jovyan1/AgentFly/.pixi/envs/agentfly-locked/bin/python}"
-source /home/jovyan1/AgentFly/examples/awm_agent/setup_sglang_env.sh
+source "${SCRIPT_DIR}/setup_sglang_env.sh"
 
-CONFIG_PATH="${CONFIG_PATH:-/home/jovyan1/AgentFly/examples/awm_agent/config}"
+CONFIG_PATH="${CONFIG_PATH:-"${SCRIPT_DIR}/config"}"
 CONFIG_NAME="${CONFIG_NAME:-awm_train}"
 CONFIG_FILE="${CONFIG_PATH}/${CONFIG_NAME}.yaml"
 

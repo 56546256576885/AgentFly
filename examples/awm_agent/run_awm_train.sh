@@ -22,7 +22,7 @@ done
 : "${JUDGE_API_KEY:?Set JUDGE_API_KEY before running}"
 export JUDGE_API_KEY
 
-SCRIPT_DIR="/home/jovyan1/AgentFly/examples/awm_agent"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 export CONFIG_NAME
 export EXPERIMENT_NAME="${CONFIG_NAME}-${TIMESTAMP}"

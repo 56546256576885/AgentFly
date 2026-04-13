@@ -266,7 +266,7 @@ class TestRealDataRegression:
 
     def test_health_fitness_tracking_3(self):
         """Known conflict: /api/recipes/bulk shadowed by /api/recipes/{recipe_id}."""
-        data_path = "/home/jovyan1/data/AgentWorldModel-1K/gen_envs.jsonl"
+        data_path = os.getenv("AWM_ENVS_PATH")
         code = None
         with open(data_path) as f:
             for line in f:
@@ -295,7 +295,7 @@ class TestRealDataRegression:
     @pytest.mark.slow
     def test_all_scenarios_no_conflicts_after_reorder(self):
         """All 1000 scenarios: reordered code compiles and has 0 shadowing conflicts."""
-        data_path = "/home/jovyan1/data/AgentWorldModel-1K/gen_envs.jsonl"
+        data_path = os.getenv("AWM_ENVS_PATH")
 
         def _segments(p: str) -> list[str]:
             return [s for s in p.strip("/").split("/") if s]

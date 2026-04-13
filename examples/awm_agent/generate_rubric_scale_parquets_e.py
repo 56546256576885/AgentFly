@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """
 在不改动现有 A/B/C/D 数据集的前提下，基于当前已落盘的 D 数据集继续扩展生成
@@ -25,7 +26,7 @@ import generate_rubric_scale_parquets as base
 from generate_rubric_scale_parquets_cd import _task_key, load_unique_keys_from_parquet, write_nested_readme
 
 
-OUTPUT_BASE = Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets")
+OUTPUT_BASE = Path(os.getenv("OUTPUT_BASE", "."))
 D_PARQUET = OUTPUT_BASE / "exp_d_256tasks" / "awm_rubric_d_256tasks.parquet"
 E_OUTPUT = OUTPUT_BASE / "exp_e_512tasks"
 

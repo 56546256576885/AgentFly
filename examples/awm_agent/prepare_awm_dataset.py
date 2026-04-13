@@ -508,7 +508,7 @@ def generate_parquet_from_rubric_reports(
 
 def main():
     parser = argparse.ArgumentParser(description="Prepare AWM parquet dataset for AgentFly/verl training")
-    parser.add_argument("--data_dir", type=Path, default=Path("/home/jovyan1/data/AgentWorldModel-1K"))
+    parser.add_argument("--data_dir", type=Path, default=None)
     parser.add_argument("--scenario", type=str, default=None, help="Single scenario name")
     parser.add_argument("--scenarios", type=str, default=None, help="Comma-separated scenario names")
     parser.add_argument("--all", action="store_true", help="Use all available scenarios")
@@ -527,7 +527,7 @@ def main():
         rubric_index = load_rubric_reports(report_paths)
         output = args.output
         if output is None:
-            out_dir = args.out_dir or Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets")
+            out_dir = args.out_dir or Path(os.getenv("DATASET_DIR", "examples/awm_agent/datasets"))
             output = out_dir / f"awm_rubric_{len(rubric_index)}tasks.parquet"
         generate_parquet_from_rubric_reports(
             data_dir=args.data_dir,
@@ -559,7 +559,7 @@ def main():
         if args.out_dir is not None:
             out_dir = args.out_dir
         else:
-            out_dir = Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets")
+            out_dir = Path(os.getenv("DATASET_DIR", "examples/awm_agent/datasets"))
 
         if len(scenario_list) == 1:
             args.output = out_dir / f"{scenario_list[0]}.parquet"

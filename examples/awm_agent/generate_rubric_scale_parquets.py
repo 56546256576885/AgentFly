@@ -28,13 +28,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-RUBRIC_SCALE_DIR = Path("/home/jovyan1/rubric_env/outputs/rubric_scale")
+RUBRIC_SCALE_DIR = Path(os.getenv("OUTPUT_BASE", "."))
 # 用现有 parquet 作为 schema 参考
-REFERENCE_PARQUET = Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets/awm_rubric_256tasks.parquet")
-OUTPUT_BASE = Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets")
+REFERENCE_PARQUET = Path(os.getenv("OUTPUT_BASE", "."))
+OUTPUT_BASE = Path(os.getenv("OUTPUT_BASE", "."))
 
 # AWM 原生 verifier 数据 (用于 switch 兼容)
-GEN_VERIFIER_DIR = Path("/home/jovyan1/AgentFly/data/awm/gen_verifier")
+GEN_VERIFIER_DIR = Path(os.getenv("OUTPUT_BASE", "."))
 
 # 系统 prompt 模板 (和现有 parquet 保持一致)
 SYSTEM_PROMPT = (

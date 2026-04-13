@@ -28,8 +28,8 @@ You have already logged in, and your user id is 1 if required.
 
 When you have completed the task, output a brief summary of what you did.""")
 
-AWM_DATA_DIR = Path("/home/jovyan1/data/AgentWorldModel-1K")
-OPENAI_DIR = Path("/home/jovyan1/data/awm_openai")
+AWM_DATA_DIR = Path(os.getenv("AWM_DATA_DIR", "data/AgentWorldModel-1K"))
+OPENAI_DIR = Path(os.getenv("AWM_OPENAI_DIR", "data/awm_openai"))
 
 
 def _load_tasks_map(data_dir: Path) -> dict[str, dict]:
@@ -185,7 +185,7 @@ def generate_parquet(
 def main():
     parser = argparse.ArgumentParser(description="Generate AWM direct-mode training parquet")
     parser.add_argument("--rubrics", type=Path,
-                        default=Path("/home/jovyan1/data/awm_openai_rubrics/clean_rubrics.jsonl"))
+                        default=None)
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--data-dir", type=Path, default=AWM_DATA_DIR)
     parser.add_argument("--openai-dir", type=Path, default=OPENAI_DIR)
@@ -193,7 +193,7 @@ def main():
 
     output = args.output
     if output is None:
-        output = Path("/home/jovyan1/AgentFly/examples/awm_agent/datasets/awm_direct_rubrics.parquet")
+        output = Path(os.getenv("OUTPUT_PARQUET", "examples/awm_agent/datasets/awm_direct_rubrics.parquet"))
 
     generate_parquet(
         rubrics_path=args.rubrics,

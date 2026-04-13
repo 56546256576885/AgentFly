@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -euo pipefail
 
 VERL_HOME="${VERL_HOME:-/home/jovyan1/AgentFly/verl}"
@@ -82,7 +83,7 @@ fi
 echo "=== Starting rubric smoke training (GPU 0-5) ==="
 CUDA_VISIBLE_DEVICES=0,1,2,3,4,5 \
 "${PYTHON_BIN}" -m verl.trainer.main_ppo \
-  --config-path=/home/jovyan1/AgentFly/examples/awm_agent/config \
+  --config-path="${SCRIPT_DIR}/config" \
   --config-name=awm_rubric_smoke \
   trainer.experiment_name="awm-rubric-smoke-${TIMESTAMP}" \
   trainer.rollout_data_dir="${RUN_DIR}/rollout_trajectories" \
