@@ -4,7 +4,7 @@ set -euo pipefail
 
 VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
-export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+export PYTHONPATH="${SCRIPT_DIR}/../../src:${PYTHONPATH:-}"
 export PYTHONNOUSERSITE=1
 PYTHON_BIN="${PYTHON_BIN:-}"
 source "${SCRIPT_DIR}/setup_sglang_env.sh"

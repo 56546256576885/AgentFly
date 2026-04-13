@@ -13,7 +13,7 @@ CONFIG_NAME="awm_rubric_direct_14b"
 
 VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
-export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+export PYTHONPATH="${SCRIPT_DIR}/../../src:${PYTHONPATH:-}"
 PYTHON_BIN="${PYTHON_BIN:-}"
 
 # CUDA toolkit paths (required by sglang)

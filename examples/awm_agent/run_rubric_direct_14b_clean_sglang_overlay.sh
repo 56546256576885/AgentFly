@@ -28,7 +28,7 @@ export SGLANG_OVERLAY_ROOT="${OVERLAY_ROOT}"
 export SGLANG_CUDA_HOME="${TOOLCHAIN_ENV}"
 export SGLANG_CUDACXX="${TOOLCHAIN_ENV}/bin/nvcc"
 export SGLANG_NINJA_BIN="${TOOLCHAIN_ENV}/bin/ninja"
-export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+export PYTHONPATH="${SCRIPT_DIR}/../../src:${PYTHONPATH:-}"
 source "${SCRIPT_DIR}/setup_sglang_env.sh"
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"

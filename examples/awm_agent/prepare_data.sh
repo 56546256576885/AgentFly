@@ -4,7 +4,7 @@ set -euo pipefail
 
 VERL_HOME="${VERL_HOME:-}"
 cd "${VERL_HOME}"
-export PYTHONPATH="/home/jovyan1/AgentFly/src:${PYTHONPATH:-}"
+export PYTHONPATH="${SCRIPT_DIR}/../../src:${PYTHONPATH:-}"
 PYTHON_BIN="${PYTHON_BIN:-}"
 
 "${PYTHON_BIN}" "${SCRIPT_DIR}/prepare_awm_dataset.py" "$@"
